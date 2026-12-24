@@ -28,4 +28,6 @@ def refund_audit_prompt(order_id: str) -> str:
     return f"Order {order_id} ka status aur refund policy check karo."
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(transport="streamable-http")
+
+    
