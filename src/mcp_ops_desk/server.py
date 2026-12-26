@@ -1,8 +1,16 @@
+import uvicorn
 from mcp.server.mcpserver import MCPServer   
-from mcp_ops_desk.mock_data import ORDERS   
+from mcp_ops_desk.auth import BearerAuthMiddleware,current_user, has_tool_access
+from mcp_ops_desk.mock_data import ORDERS, REFUND_POLICY   
 
-mcp = MCPServer("ops-desk")                 
+             
 
+class RBACMCPServer(MCPServer):
+    async def list_tools(self):
+        tools = await super().list_tools()
+        return [t for t in tools if has_tool_access(t.name)]
+    
+mcp = RBACMCPServer("ops-desk")  
 
 @mcp.tool()                                                    
 def get_order_status(order_id: str) -> dict:
@@ -12,6 +20,8 @@ def get_order_status(order_id: str) -> dict:
 @mcp.tool()
 def issue_refund(order_id: str) -> dict:
     """Delivered order ka refund process karta hai (Admin only)."""
+    if not has_tool_access("issue_refund"):
+        return {"error": "403 Forbidden: admin scope required"}
     if order_id not in ORDERS:
         return {"error": "Order not found"}
     ORDERS[order_id]["status"] = "Refunded"
@@ -27,7 +37,8 @@ def refund_audit_prompt(order_id: str) -> str:
     """Refund audit ke liye ready-made prompt template deta hai."""
     return f"Order {order_id} ka status aur refund policy check karo."
 
-if __name__ == "__main__":
-    mcp.run(transport="streamable-http")
 
-    
+app = BearerAuthMiddleware(mcp.streamable_http_app())
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8000)
