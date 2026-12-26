@@ -1,5 +1,6 @@
 import uvicorn
 from mcp.server.mcpserver import MCPServer   
+from starlette.middleware.cors import CORSMiddleware
 from mcp_ops_desk.auth import BearerAuthMiddleware,current_user, has_tool_access
 from mcp_ops_desk.mock_data import ORDERS, REFUND_POLICY   
 
@@ -11,6 +12,8 @@ class RBACMCPServer(MCPServer):
         return [t for t in tools if has_tool_access(t.name)]
     
 mcp = RBACMCPServer("ops-desk")  
+
+
 
 @mcp.tool()                                                    
 def get_order_status(order_id: str) -> dict:
@@ -38,7 +41,13 @@ def refund_audit_prompt(order_id: str) -> str:
     return f"Order {order_id} ka status aur refund policy check karo."
 
 
-app = BearerAuthMiddleware(mcp.streamable_http_app())
+app = CORSMiddleware(                                     
+    BearerAuthMiddleware(mcp.streamable_http_app()),
+    allow_origins=["*"],                                  
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],   
+    allow_headers=["*"],                                  
+    expose_headers=["mcp-session-id"],                    
+)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8000)

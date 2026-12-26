@@ -1,3 +1,4 @@
+import time
 from contextvars import ContextVar
 from starlette.responses import JSONResponse
 
@@ -33,10 +34,16 @@ class BearerAuthMiddleware:
             if not user:                                                                 
                 return await JSONResponse({"error": "Unauthorized"}, 401)(scope, receive, send)
             ctx_token = current_user.set(user)
+            start = time.perf_counter()
             try:
                 return await self.app(scope, receive, send)
             finally:
+                ms = (time.perf_counter() - start) * 1000
+                print(f"[PROFILE] user={user['user']} role={user['role']} path={scope['path']} latency={ms:.2f}ms")
                 current_user.reset(ctx_token)  
         await self.app(scope, receive, send)
+
+
+
 
 
